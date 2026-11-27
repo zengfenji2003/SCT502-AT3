@@ -1,0 +1,904 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+
+  <!-- A-Frame -->
+  <script src="https://aframe.io/releases/1.6.0/aframe.min.js"></script>
+
+  <!-- MindAR Image Tracking -->
+  <script src="https://cdn.jsdelivr.net/npm/mind-ar@1.2.5/dist/mindar-image-aframe.prod.js"></script>
+
+  <style>
+    html,
+    body {
+      margin: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      touch-action: none;
+    }
+
+    canvas {
+      touch-action: none;
+    }
+
+    /* =========================================================
+       1. 开始体验界面
+    ========================================================= */
+    #startScreen {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      background: rgba(0, 0, 0, 0.47);
+      z-index: 9999;
+    }
+
+    #startButton {
+      padding: 16px 32px;
+      font-size: 20px;
+      border: none;
+      border-radius: 10px;
+      cursor: pointer;
+    }
+
+    /* =========================================================
+       2. 博物馆信息卡
+    ========================================================= */
+    #infoPanel {
+      display: none;
+      position: fixed;
+      left: 20px;
+      bottom: 25px;
+      max-width: 300px;
+      padding: 14px 18px;
+      background: rgba(0, 0, 0, 0.72);
+      color: white;
+      border-radius: 10px;
+      z-index: 5000;
+      font-family: Arial, "Microsoft YaHei", sans-serif;
+      line-height: 1.6;
+    }
+
+    .objectTitle {
+      font-size: 19px;
+      font-weight: bold;
+      margin-bottom: 6px;
+    }
+
+    .objectInfo {
+      font-size: 14px;
+      opacity: 0.9;
+    }
+
+    /* =========================================================
+       3. 开始探索提示
+    ========================================================= */
+    #explorePrompt {
+      display: none;
+      position: fixed;
+      left: 50%;
+      bottom: 30px;
+      transform: translateX(-50%);
+      width: 80%;
+      max-width: 360px;
+      padding: 15px 20px;
+      background: rgba(0, 0, 0, 0.82);
+      color: white;
+      border-radius: 12px;
+      text-align: center;
+      font-family: Arial, "Microsoft YaHei", sans-serif;
+      z-index: 6000;
+    }
+
+    .exploreTitle {
+      font-size: 20px;
+      font-weight: bold;
+      margin-bottom: 6px;
+    }
+
+    .exploreText {
+      font-size: 14px;
+      line-height: 1.6;
+      opacity: 0.9;
+    }
+
+    #exploreButton {
+      margin-top: 12px;
+      padding: 10px 24px;
+      font-size: 16px;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+
+    /* =========================================================
+       4. 神树信息卡
+    ========================================================= */
+    #hotspotInfo {
+      display: none;
+      position: fixed;
+      right: 20px;
+      bottom: 25px;
+      width: min(280px, calc(100vw - 40px));
+      padding: 14px 18px;
+      background: rgba(0, 0, 0, 0.84);
+      color: white;
+      border-radius: 10px;
+      font-family: Arial, "Microsoft YaHei", sans-serif;
+      z-index: 7000;
+    }
+
+    #hotspotTitle {
+      font-size: 18px;
+      font-weight: bold;
+      margin-bottom: 6px;
+    }
+
+    #hotspotText {
+      font-size: 14px;
+      line-height: 1.6;
+      opacity: 0.92;
+    }
+
+    /* =========================================================
+       5. 答题面板样式
+    ========================================================= */
+    #quizPanel {
+      display: none;
+      position: fixed;
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -50%);
+      width: min(340px, calc(100vw - 40px));
+      padding: 20px 22px;
+      background: rgba(0, 0, 0, 0.9);
+      color: white;
+      border-radius: 14px;
+      font-family: Arial, "Microsoft YaHei", sans-serif;
+      z-index: 8000;
+      box-shadow: 0 8px 30px rgba(0, 0, 0, 0.5);
+    }
+
+    #quizTitle {
+      font-size: 20px;
+      font-weight: bold;
+      margin-bottom: 12px;
+      text-align: center;
+    }
+
+    .quizQuestion {
+      font-size: 16px;
+      line-height: 1.5;
+      margin-bottom: 16px;
+      text-align: center;
+    }
+
+    .quizOptions {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .quizOption {
+      padding: 12px 16px;
+      background: rgba(255, 255, 255, 0.12);
+      color: white;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      border-radius: 8px;
+      font-size: 15px;
+      cursor: pointer;
+      text-align: left;
+      transition: background 0.2s;
+    }
+
+    .quizOption:hover {
+      background: rgba(255, 255, 255, 0.22);
+    }
+
+    .quizOption.correct {
+      background: rgba(76, 175, 80, 0.8);
+      border-color: #4CAF50;
+    }
+
+    .quizOption.wrong {
+      background: rgba(244, 67, 54, 0.8);
+      border-color: #f44336;
+    }
+
+    #quizFeedback {
+      margin-top: 14px;
+      font-size: 14px;
+      text-align: center;
+      min-height: 20px;
+      opacity: 0.9;
+    }
+
+    #quizNextButton {
+      display: none;
+      margin-top: 14px;
+      padding: 10px 20px;
+      width: 100%;
+      font-size: 16px;
+      border: none;
+      border-radius: 8px;
+      background: #FFD54F;
+      color: #222;
+      cursor: pointer;
+    }
+
+    #quizNextButton:hover {
+      background: #FFC107;
+    }
+
+    /* =========================================================
+       6. 答题入口悬浮按钮
+    ========================================================= */
+    #quizEntryButton {
+      display: none;
+      position: fixed;
+      right: 20px;
+      top: 20px;
+      padding: 12px 20px;
+      background: #FFD54F;
+      color: #222;
+      font-size: 16px;
+      font-weight: bold;
+      border: none;
+      border-radius: 30px;
+      cursor: pointer;
+      font-family: Arial, "Microsoft YaHei", sans-serif;
+      z-index: 6500;
+      box-shadow: 0 4px 15px rgba(0, 0, 0, 0.3);
+      transition: transform 0.2s;
+    }
+
+    #quizEntryButton:hover {
+      transform: scale(1.05);
+    }
+  </style>
+</head>
+
+
+<body>
+
+  <!-- 开始体验 -->
+  <div id="startScreen">
+    <button id="startButton">开始体验</button>
+  </div>
+
+  <!-- 音频 -->
+  <audio id="bgMusic" src="./background_music.mp3" preload="auto" loop></audio>
+  <audio id="narration" src="./narration_voice.mp3" preload="auto"></audio>
+
+  <!-- 博物馆信息卡 -->
+  <div id="infoPanel">
+    <div class="objectTitle">西安城墙永宁门</div>
+    <div class="objectInfo">
+      始建于隋开皇二年（582年）<br>
+      第一批全国重点文物保护单位；国家AAAAA级旅游景区<br>
+      现位于陕西省西安市碑林区
+    </div>
+  </div>
+
+  <!-- 开始探索提示 -->
+  <div id="explorePrompt">
+    <div class="exploreTitle">探索文物</div>
+    <div class="exploreText">
+      拖动模型进行旋转，使用鼠标滚轮或双指捏合进行缩放。<br>
+      点击黄色标记，查看各个建筑的介绍。
+    </div>
+    <button id="exploreButton">开始探索</button>
+  </div>
+
+  <!-- 神树信息卡 -->
+  <div id="hotspotInfo">
+    <div id="hotspotTitle">纹饰名称</div>
+    <div id="hotspotText">纹饰说明</div>
+  </div>
+
+  <!-- 答题面板 -->
+  <div id="quizPanel">
+    <div id="quizTitle">📝 小测验</div>
+    <div class="quizQuestion" id="quizQuestion">加载题目中...</div>
+    <div class="quizOptions" id="quizOptions"></div>
+    <div id="quizFeedback"></div>
+    <button id="quizNextButton">继续</button>
+  </div>
+
+  <!-- 答题入口悬浮按钮 -->
+  <button id="quizEntryButton">📝 参与答题</button>
+
+  <!-- AR SCENE -->
+  <a-scene
+    id="scene"
+    mindar-image="imageTargetSrc: ./targets.mind;"
+    color-space="sRGB"
+    renderer="colorManagement: true, physicallyCorrectLights"
+    vr-mode-ui="enabled: false"
+    device-orientation-permission-ui="enabled: false">
+
+    <a-camera id="camera" position="0 0 0" look-controls="enabled: false"></a-camera>
+
+    <a-entity id="target" mindar-image-target="targetIndex: 0">
+      <a-entity id="modelRoot" position="0 0 0.1" scale="0.01 0.01 0.01">
+        <a-entity id="spinRoot" animation="property: rotation; from: 0 0 0; to: 0 360 0; loop: true; dur: 10000; easing: linear">
+          
+          <a-gltf-model src="./xiancitywall.glb" position="0 0 0" rotation="0 0 0"></a-gltf-model>
+
+          <a-entity id="hotspotRoot" visible="false">
+            <!-- 1. 闸楼 -->
+            <a-entity class="hotspot" position="0 15 70">
+              <a-sphere radius="1.5" material="color: #FFD54F; shader: flat; opacity: 0.35; transparent: true"></a-sphere>
+              <a-sphere class="hotspot-hit" radius="4.0" material="color: #FFFFFF; opacity: 0.001; transparent: true; depthWrite: false"
+                data-name="闸楼" data-info="永宁门闸楼位于月城门洞之上，楼身以青砖通砌而成。面宽三间、高二层，屋顶为悬山式。正面开箭窗二排，排各六孔；两侧山墙各开箭窗二排，排各二孔，合箭窗二十孔。内侧上层开十二木窗，每层中间设门，左右两侧各开五木窗。"></a-sphere>
+            </a-entity>
+
+            <!-- 2. 箭楼 -->
+            <a-entity class="hotspot" position="0 23.5 45">
+              <a-sphere radius="1.5" material="color: #FFD54F; shader: flat; opacity: 0.35; transparent: true"></a-sphere>
+              <a-sphere class="hotspot-hit" radius="4.0" material="color: #FFFFFF; opacity: 0.001; transparent: true; depthWrite: false"
+                data-name="箭楼" data-info="永宁门箭楼为重檐三滴水歇山式建筑，平面呈长方形，通面阔十一间，通进深二间，属砖木结构。其骨架为大木作构架，由立柱、梁杭、橡橡等组成，砖墙体为维护结构。柱与梁架、柱与额杭为棹卯连接，檐下与梁架由斗棋连接。楼体内部为3层，每层高3.20米，通高19.68米，室内外高差0.54米。"></a-sphere>
+            </a-entity>
+
+            <!-- 3. 月城 -->
+            <a-entity class="hotspot" position="0 3.5 57.5">
+              <a-sphere radius="1.5" material="color: #FFD54F; shader: flat; opacity: 0.35; transparent: true"></a-sphere>
+              <a-sphere class="hotspot-hit" radius="4.0" material="color: #FFFFFF; opacity: 0.001; transparent: true; depthWrite: false"
+                data-name="月城" data-info="永宁门月城为明清西安城南门外拱卫屏蔽内城门与瓮城门的小城。明末建，民国初毁。月城门洞、门洞之上闸楼及月城墙建筑制度，皆同于东门月楼。南门瓮城不设正门而仅开东西两侧门，故月城墙不与瓮城墙接而大包瓮城与内城墙相接。"></a-sphere>
+            </a-entity>
+
+            <!-- 4. 瓮城 -->
+            <a-entity class="hotspot" position="0 4 22.5">
+              <a-sphere radius="1.5" material="color: #FFD54F; shader: flat; opacity: 0.35; transparent: true"></a-sphere>
+              <a-sphere class="hotspot-hit" radius="4.0" material="color: #FFFFFF; opacity: 0.001; transparent: true; depthWrite: false"
+                data-name="瓮城" data-info="是古代城市在城门外修建的半圆形或方形护门小城，两侧与城墙连为一体，用于加强关隘防守。 因其形似瓮状，四周封闭，一旦敌军进入，便如同陷入无法逃脱的“瓮”中，故得此名。"></a-sphere>
+            </a-entity>
+
+            <!-- 5. 正楼 -->
+            <a-entity class="hotspot" position="0 25 -5">
+              <a-sphere radius="1.5" material="color: #FFD54F; shader: flat; opacity: 0.35; transparent: true"></a-sphere>
+              <a-sphere class="hotspot-hit" radius="4.0" material="color: #FFFFFF; opacity: 0.001; transparent: true; depthWrite: false"
+                data-name="正楼" data-info="由正楼城门加入，便是长安城。"></a-sphere>
+            </a-entity>
+          </a-entity>
+        </a-entity>
+      </a-entity>
+    </a-entity>
+  </a-scene>
+
+  <script>
+    // =========================================================
+    // 1. DOM 获取
+    // =========================================================
+    const scene = document.querySelector("#scene");
+    const startScreen = document.querySelector("#startScreen");
+    const startButton = document.querySelector("#startButton");
+    const target = document.querySelector("#target");
+    const bgMusic = document.querySelector("#bgMusic");
+    const narration = document.querySelector("#narration");
+    const infoPanel = document.querySelector("#infoPanel");
+    const explorePrompt = document.querySelector("#explorePrompt");
+    const exploreButton = document.querySelector("#exploreButton");
+    const modelRoot = document.querySelector("#modelRoot");
+    const spinRoot = document.querySelector("#spinRoot");
+    const hotspotRoot = document.querySelector("#hotspotRoot");
+    const hotspotInfo = document.querySelector("#hotspotInfo");
+    const hotspotTitle = document.querySelector("#hotspotTitle");
+    const hotspotText = document.querySelector("#hotspotText");
+    const hotspotHits = document.querySelectorAll(".hotspot-hit");
+    const camera = document.querySelector("#camera");
+
+    // 答题相关 DOM
+    const quizPanel = document.querySelector("#quizPanel");
+    const quizQuestion = document.querySelector("#quizQuestion");
+    const quizOptions = document.querySelector("#quizOptions");
+    const quizFeedback = document.querySelector("#quizFeedback");
+    const quizNextButton = document.querySelector("#quizNextButton");
+    const quizEntryButton = document.querySelector("#quizEntryButton");
+
+    // =========================================================
+    // 2. 全局状态
+    // =========================================================
+    bgMusic.volume = 0.1;
+    narration.volume = 1.0;
+
+    let experienceStarted = false;
+    let targetVisible = false;
+    let narrationFinished = false;
+    let exploring = false;
+
+    let quizActive = false;
+    let quizAnswered = false;
+    let currentQuestionIndex = 0;
+
+    // =========================================================
+    // 3. 缩放与旋转状态（修复缩放失控的核心）
+    // =========================================================
+    let currentScale = 0.01; 
+    let currentRotationY = 0;
+    let initialScale = 0.01; // 记录真实的初始缩放值
+    let minScale = 0.005;
+    let maxScale = 0.07;
+
+    /**
+     * 修复说明：
+     * 之前是在 A-Frame 未初始化时直接读取 "0.01 0.01 0.01"，导致解析成 NaN 或错误基准，
+     * 进而一缩放模型就爆炸。
+     * 现在的做法：等 A-Frame 的 modelLoaded 事件，或者使用 object3D 的真实 scale 来同步基准值。
+     */
+    function syncInitialScale() {
+      // 尝试读取组件当前的 scale
+      const scaleAttr = modelRoot.getAttribute("scale");
+      if (scaleAttr && typeof scaleAttr === "object" && isFinite(scaleAttr.x) && scaleAttr.x > 0) {
+        initialScale = scaleAttr.x;
+        currentScale = initialScale;
+      } else {
+        // 如果还是没获取到，说明A-Frame没就绪，直接通过 object3D 强制同步
+        const obj = modelRoot.object3D;
+        if (obj && obj.scale) {
+          initialScale = obj.scale.x;
+          currentScale = initialScale;
+        }
+      }
+      
+      // 动态计算边界，防止初始值为空导致 0 * 7 = 0
+      if (initialScale > 0.0001) {
+        minScale = initialScale * 0.5;
+        maxScale = initialScale * 7.0;
+      } else {
+        // 兜底默认值
+        initialScale = 0.01;
+        currentScale = 0.01;
+        minScale = 0.005;
+        maxScale = 0.07;
+      }
+      
+      console.log("✅ 缩放基准初始化:", { initialScale, minScale, maxScale });
+    }
+
+    // 等待模型加载完成后再同步基准
+    modelRoot.addEventListener('loaded', () => {
+      setTimeout(syncInitialScale, 100);
+    });
+    // 如果模型已经加载完了的兜底
+    setTimeout(() => {
+      if (initialScale === 0.01) syncInitialScale();
+    }, 1000);
+
+    function setModelScale(scale) {
+      if (!isFinite(scale)) return;
+      
+      // 严格限制在最小和最大范围内
+      currentScale = Math.max(minScale, Math.min(maxScale, scale));
+
+      // 保持XYZ轴等比缩放，避免变形
+      modelRoot.setAttribute("scale", `${currentScale} ${currentScale} ${currentScale}`);
+    }
+
+    function stopAutoRotation() {
+      currentRotationY = THREE.MathUtils.radToDeg(spinRoot.object3D.rotation.y);
+      spinRoot.removeAttribute("animation");
+      spinRoot.setAttribute("rotation", `0 ${currentRotationY} 0`);
+    }
+
+    // =========================================================
+    // 4. 音频与体验流程
+    // =========================================================
+    startButton.addEventListener("click", async () => {
+      try {
+        bgMusic.muted = true;
+        await bgMusic.play();
+        bgMusic.pause();
+        bgMusic.currentTime = 0;
+        bgMusic.muted = false;
+
+        narration.muted = true;
+        await narration.play();
+        narration.pause();
+        narration.currentTime = 0;
+        narration.muted = false;
+      } catch (error) {
+        console.log("Audio unlock:", error);
+      }
+
+      experienceStarted = true;
+      startScreen.style.display = "none";
+
+      if (targetVisible) {
+        playAudio();
+        infoPanel.style.display = "block";
+      }
+    });
+
+    function playAudio() {
+      if (!experienceStarted) return;
+      bgMusic.play().catch((error) => console.log("Background music error:", error));
+      if (!narrationFinished) {
+        narration.play().catch((error) => console.log("Narration error:", error));
+      }
+    }
+
+    target.addEventListener("targetFound", () => {
+      console.log("🎯 TARGET FOUND");
+      targetVisible = true;
+      playAudio();
+
+      if (experienceStarted) infoPanel.style.display = "block";
+      if (narrationFinished && !exploring) explorePrompt.style.display = "block";
+      if (exploring) {
+        hotspotRoot.setAttribute("visible", true);
+        // 如果是探索状态重新出现，显示答题入口
+        if (!quizActive) quizEntryButton.style.display = "block";
+      }
+    });
+
+    target.addEventListener("targetLost", () => {
+      console.log("TARGET LOST");
+      targetVisible = false;
+      bgMusic.pause();
+      narration.pause();
+
+      infoPanel.style.display = "none";
+      explorePrompt.style.display = "none";
+      hotspotInfo.style.display = "none";
+      quizPanel.style.display = "none";
+      quizEntryButton.style.display = "none";
+      quizActive = false;
+
+      hotspotRoot.setAttribute("visible", false);
+    });
+
+    // =========================================================
+    // 5. 讲解结束后的自主旋转+放大演出
+    // =========================================================
+    narration.addEventListener("ended", () => {
+      narrationFinished = true;
+      console.log("🔊 Narration Finished");
+
+      if (targetVisible && !exploring) {
+        startAutoShowcase();
+      }
+    });
+
+    let showcaseActive = false;
+
+    function startAutoShowcase() {
+      if (showcaseActive) return;
+      showcaseActive = true;
+
+      if (!spinRoot.getAttribute('animation')) {
+        spinRoot.setAttribute('animation', {
+          property: 'rotation', from: '0 0 0', to: '0 360 0', loop: true, dur: 10000, easing: 'linear'
+        });
+      }
+
+      // 演出动画参数
+      const startRotation = currentRotationY;
+      const endRotation = startRotation + 180;
+      
+      // 注意：这里必须获取当前的正确 scale
+      const startScale = currentScale;
+      const endScale = Math.min(initialScale * 1.8, maxScale); 
+      
+      const duration = 2500; // 2.5秒
+      const startTime = performance.now();
+
+      function animateShowcase(now) {
+        const elapsed = now - startTime;
+        let t = Math.min(elapsed / duration, 1);
+        t = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; // easeInOutCubic
+
+        const currentRot = startRotation + (endRotation - startRotation) * t;
+        const currentScl = startScale + (endScale - startScale) * t;
+
+        spinRoot.setAttribute('rotation', `0 ${currentRot} 0`);
+        setModelScale(currentScl);
+
+        if (t < 1) {
+          requestAnimationFrame(animateShowcase);
+        } else {
+          showcaseActive = false;
+          currentRotationY = endRotation;
+          spinRoot.removeAttribute('animation');
+          spinRoot.setAttribute('rotation', `0 ${currentRotationY} 0`);
+
+          if (targetVisible && !exploring) {
+            explorePrompt.style.display = 'block';
+          }
+        }
+      }
+      requestAnimationFrame(animateShowcase);
+    }
+
+    // =========================================================
+    // 6. 开始探索
+    // =========================================================
+    exploreButton.addEventListener("click", () => {
+      exploring = true;
+      explorePrompt.style.display = "none";
+      stopAutoRotation();
+      hotspotRoot.setAttribute("visible", true);
+      console.log("🔎 Exploration Started");
+
+      // 显示答题入口按钮，给游客自主选择
+      quizEntryButton.style.display = "block";
+    });
+
+    // =========================================================
+    // 7. Hotspot 点击检测
+    // =========================================================
+    function showHotspotInfo(hotspot) {
+      if (!hotspot) return;
+      hotspotTitle.textContent = hotspot.dataset.name;
+      hotspotText.textContent = hotspot.dataset.info;
+      hotspotInfo.style.display = "block";
+    }
+
+    const hotspotRaycaster = new THREE.Raycaster();
+    const pointerNDC = new THREE.Vector2();
+
+    function hitTestHotspot(clientX, clientY) {
+      if (!exploring || !targetVisible) return;
+      const canvas = scene.canvas;
+      const threeCamera = camera.getObject3D("camera");
+      if (!canvas || !threeCamera) return;
+
+      const rect = canvas.getBoundingClientRect();
+      pointerNDC.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+      pointerNDC.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+
+      hotspotRaycaster.setFromCamera(pointerNDC, threeCamera);
+
+      const hitMeshes = [];
+      const ownerMap = new Map();
+
+      hotspotHits.forEach((hotspot) => {
+        hotspot.object3D.traverse((object) => {
+          if (object.isMesh) {
+            hitMeshes.push(object);
+            ownerMap.set(object.uuid, hotspot);
+          }
+        });
+      });
+
+      const intersections = hotspotRaycaster.intersectObjects(hitMeshes, false);
+      if (intersections.length === 0) return;
+
+      const clickedObject = intersections[0].object;
+      const hotspot = ownerMap.get(clickedObject.uuid);
+      showHotspotInfo(hotspot);
+    }
+
+    // =========================================================
+    // 8. 鼠标与手势控制
+    // =========================================================
+    const activePointers = new Map();
+    const pointerStarts = new Map();
+    let lastSingleX = null;
+    let pinchStartDistance = null;
+    let pinchStartScale = currentScale;
+    let multiTouchUsed = false;
+    const TAP_THRESHOLD = 8;
+
+    function getPointerDistance() {
+      const points = Array.from(activePointers.values());
+      if (points.length < 2) return 0;
+      const dx = points[0].x - points[1].x;
+      const dy = points[0].y - points[1].y;
+      return Math.sqrt(dx * dx + dy * dy);
+    }
+
+    document.addEventListener("pointerdown", (event) => {
+      if (!exploring) return;
+      if (event.target.closest && event.target.closest("#startScreen, #explorePrompt, #infoPanel, #hotspotInfo, #quizPanel, #quizEntryButton")) return;
+
+      activePointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+      pointerStarts.set(event.pointerId, { x: event.clientX, y: event.clientY, moved: false });
+
+      if (activePointers.size === 1) {
+        lastSingleX = event.clientX;
+        multiTouchUsed = false;
+      }
+      if (activePointers.size === 2) {
+        multiTouchUsed = true;
+        pointerStarts.forEach((start) => { start.moved = true; });
+        pinchStartDistance = getPointerDistance();
+        // 记录双指开始的正确基准值
+        pinchStartScale = currentScale; 
+        lastSingleX = null;
+      }
+    });
+
+    document.addEventListener("pointermove", (event) => {
+      if (!exploring || !activePointers.has(event.pointerId)) return;
+
+      const start = pointerStarts.get(event.pointerId);
+      if (start) {
+        const totalDx = event.clientX - start.x;
+        const totalDy = event.clientY - start.y;
+        if (Math.hypot(totalDx, totalDy) > TAP_THRESHOLD) start.moved = true;
+      }
+
+      activePointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+
+      // 单指旋转
+      if (activePointers.size === 1 && lastSingleX !== null) {
+        const dx = event.clientX - lastSingleX;
+        currentRotationY += dx * 0.4;
+        spinRoot.setAttribute("rotation", `0 ${currentRotationY} 0`);
+        lastSingleX = event.clientX;
+      }
+
+      // 双指缩放
+      if (activePointers.size === 2 && pinchStartDistance) {
+        event.preventDefault();
+        const newDistance = getPointerDistance();
+        const ratio = newDistance / pinchStartDistance;
+        setModelScale(pinchStartScale * ratio);
+      }
+    }, { passive: false });
+
+    function endPointer(event) {
+      const start = pointerStarts.get(event.pointerId);
+      const isSinglePointer = activePointers.size === 1;
+      const isTap = start && !start.moved && !multiTouchUsed && isSinglePointer;
+
+      if (isTap) hitTestHotspot(event.clientX, event.clientY);
+
+      activePointers.delete(event.pointerId);
+      pointerStarts.delete(event.pointerId);
+
+      if (activePointers.size === 1) {
+        lastSingleX = Array.from(activePointers.values())[0].x;
+      } else {
+        lastSingleX = null;
+      }
+      if (activePointers.size < 2) pinchStartDistance = null;
+      if (activePointers.size === 0) multiTouchUsed = false;
+    }
+
+    document.addEventListener("pointerup", endPointer);
+    document.addEventListener("pointercancel", endPointer);
+
+    // 滚轮缩放
+    document.addEventListener("wheel", (event) => {
+      if (!exploring) return;
+      event.preventDefault();
+      if (event.deltaY < 0) {
+        setModelScale(currentScale * 1.10);
+      } else {
+        setModelScale(currentScale * 0.90);
+      }
+    }, { passive: false });
+
+    // =========================================================
+    // 9. 答题模块
+    // =========================================================
+    const quizData = [
+      {
+        question: "西安城墙永宁门始建于哪个朝代？",
+        options: ["唐朝", "隋朝", "明朝", "清朝"],
+        correct: 1,
+        explanation: "永宁门始建于隋开皇二年（582年），距今已有1400多年历史。"
+      },
+      {
+        question: "永宁门的箭楼采用了哪种建筑形式？",
+        options: ["重檐三滴水歇山式", "单檐庑殿式", "重檐攒尖式", "悬山式"],
+        correct: 0,
+        explanation: "永宁门箭楼为重檐三滴水歇山式建筑，通高19.68米，内部共3层。"
+      },
+      {
+        question: "瓮城的主要功能是什么？",
+        options: ["存放兵器", "加强关隘防守", "举行仪式", "居住守军"],
+        correct: 1,
+        explanation: "瓮城是城门外修建的护门小城，敌军进入后如同瓮中之鳖，用于加强防守。"
+      },
+      {
+        question: "月城与瓮城的关系是？",
+        options: ["月城在瓮城内部", "月城拱卫瓮城与内城门", "两者完全相同", "月城是瓮城的一部分"],
+        correct: 1,
+        explanation: "月城为明清西安城南门外拱卫屏蔽内城门与瓮城门的小城。"
+      },
+      {
+        question: "永宁门位于西安的哪个区？",
+        options: ["雁塔区", "碑林区", "莲湖区", "新城区"],
+        correct: 1,
+        explanation: "永宁门现位于陕西省西安市碑林区。"
+      }
+    ];
+
+    function openQuiz() {
+      if (quizActive) return;
+      quizActive = true;
+      quizAnswered = false;
+      currentQuestionIndex = 0;
+
+      quizPanel.style.display = "block";
+      quizEntryButton.style.display = "none"; // 答题时隐藏入口按钮
+      quizNextButton.style.display = "none";
+      quizFeedback.textContent = "";
+
+      renderQuestion();
+    }
+
+    function renderQuestion() {
+      const q = quizData[currentQuestionIndex];
+      if (!q) { closeQuiz(); return; }
+
+      quizQuestion.textContent = q.question;
+      quizOptions.innerHTML = "";
+      quizFeedback.textContent = "";
+      quizNextButton.style.display = "none";
+      quizAnswered = false;
+
+      q.options.forEach((opt, idx) => {
+        const btn = document.createElement("div");
+        btn.className = "quizOption";
+        btn.textContent = opt;
+        btn.dataset.index = idx;
+        btn.addEventListener("click", () => handleAnswer(idx));
+        quizOptions.appendChild(btn);
+      });
+    }
+
+    function handleAnswer(selectedIndex) {
+      if (quizAnswered) return;
+      quizAnswered = true;
+
+      const q = quizData[currentQuestionIndex];
+      const allBtns = quizOptions.querySelectorAll(".quizOption");
+
+      allBtns.forEach((b, i) => {
+        if (i === q.correct) b.classList.add("correct");
+        else if (i === selectedIndex) b.classList.add("wrong");
+      });
+
+      if (selectedIndex === q.correct) {
+        quizFeedback.textContent = "✅ 回答正确！" + (q.explanation || "");
+      } else {
+        quizFeedback.textContent = "❌ 回答错误。" + (q.explanation || "");
+      }
+
+      quizNextButton.style.display = "block";
+      quizNextButton.textContent = currentQuestionIndex < quizData.length - 1 ? "下一题" : "完成";
+    }
+
+    quizNextButton.addEventListener("click", () => {
+      if (!quizAnswered) return;
+      currentQuestionIndex++;
+      if (currentQuestionIndex >= quizData.length) {
+        closeQuiz();
+      } else {
+        renderQuestion();
+      }
+    });
+
+    function closeQuiz() {
+      quizActive = false;
+      quizPanel.style.display = "none";
+      quizFeedback.textContent = "";
+      quizOptions.innerHTML = "";
+      quizQuestion.textContent = "";
+      
+      // 如果还在探索状态且目标可见，恢复答题入口按钮
+      if (exploring && targetVisible) {
+        quizEntryButton.style.display = "block";
+      }
+    }
+
+    // 绑定游客点击答题入口按钮
+    quizEntryButton.addEventListener("click", () => {
+      openQuiz();
+    });
+
+  </script>
+
+</body>
+</html>
